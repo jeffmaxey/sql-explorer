@@ -10,6 +10,8 @@ EXPLORER_DEFAULT_CONNECTION = getattr(
     settings, "EXPLORER_DEFAULT_CONNECTION", None
 )
 
+EXPLORER_BACKEND = getattr(settings, "EXPLORER_BACKEND", "django")
+
 # Change the behavior of explorer
 EXPLORER_SQL_BLACKLIST = getattr(
     settings, "EXPLORER_SQL_BLACKLIST",

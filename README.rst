@@ -42,6 +42,27 @@ Included is a complete test project that you can use to kick the tires.
 
 This will also run a Vite dev server with hot reloading for front-end changes.
 
+Dash UI (experimental)
+----------------------
+
+An incremental Dash + dash-mantine-components UI is available for query list, run, and results.
+
+1. Install runtime dependencies (``SQLAlchemy``, ``pyodbc``, ``dash``, ``dash-mantine-components``).
+2. Run ``python manage.py run_dash --host 0.0.0.0 --port 8050``.
+3. Visit http://localhost:8050.
+
+To route query execution through SQLAlchemy, set ``EXPLORER_BACKEND = "sqlalchemy"`` in Django settings.
+
+.. image:: docs/images/dash-ui.png
+
+Incremental migration plan
+--------------------------
+
+- Keep Django models/permissions for query metadata and connection storage.
+- Route query execution through SQLAlchemy behind ``EXPLORER_BACKEND`` (sqlite3/pyodbc).
+- Use the Dash UI for query list/run/results while retaining existing Django views.
+- Next: migrate schema introspection, exports, and remaining UI flows to Dash.
+
 About
 -----
 
@@ -118,4 +139,3 @@ Screenshots
 **View logs**
 
 .. image:: https://sql-explorer.s3.amazonaws.com/5.0-querylogs.png
-

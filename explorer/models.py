@@ -1,4 +1,5 @@
 import logging
+import numbers
 from time import time
 import uuid
 
@@ -8,7 +9,7 @@ from django.db import DatabaseError, models, transaction
 from django.urls import reverse
 from django.utils.translation import gettext_lazy as _
 
-from explorer import app_settings
+from explorer import app_settings, sqlalchemy_backend
 from explorer.telemetry import Stat, StatNames
 from explorer.utils import (
     extract_params, get_params_for_url, get_s3_bucket, passes_blacklist, s3_url,
@@ -109,9 +110,9 @@ class Query(models.Model):
                 code="InvalidSql"
             )
         conn = self.database_connection or default_db_connection()
-        return QueryResult(
-            self.final_sql(), conn.as_django_connection()
-        )
+        if app_settings.EXPLORER_BACKEND == "sqlalchemy":
+            return SQLAlchemyQueryResult(self.final_sql(), conn)
+        return QueryResult(self.final_sql(), conn.as_django_connection())
 
     def execute_with_logging(self, executing_user):
         ql = self.log(executing_user)
@@ -356,6 +357,75 @@ class QueryResult:
             raise e
 
         return cursor, ((time() - start_time) * 1000)
+
+
+class SQLAlchemyQueryResult:
+
+    def __init__(self, sql, db_connection):
+        self.sql = sql
+        self.db_connection = db_connection
+
+        headers, rows, duration = sqlalchemy_backend.execute_sqlalchemy_query(sql, db_connection)
+
+        self._description = headers or []
+        self._data = [list(r) for r in rows]
+        self.duration = duration
+
+        self._headers = self._get_headers()
+        self._summary = {}
+
+    @property
+    def data(self):
+        return self._data or []
+
+    @property
+    def headers(self):
+        return self._headers or []
+
+    @property
+    def header_strings(self):
+        return [str(h) for h in self.headers]
+
+    def _get_headers(self):
+        return [ColumnHeader(d) for d in self._description] if self._description else [ColumnHeader("--")]
+
+    def _get_numerics(self):
+        if not self.data:
+            return []
+        sample = self.data[0]
+        return [
+            ix for ix, _ in enumerate(self._description)
+            if ix < len(sample) and isinstance(sample[ix], numbers.Number)
+        ]
+
+    def _get_transforms(self):
+        transforms = dict(app_settings.EXPLORER_TRANSFORMS)
+        return [
+            (ix, transforms[str(h)])
+            for ix, h in enumerate(self.headers) if str(h) in transforms.keys()
+        ]
+
+    def column(self, ix):
+        return [r[ix] for r in self.data]
+
+    def process(self):
+        start_time = time()
+
+        self.process_columns()
+        self.process_rows()
+
+        logger.info("Explorer Query Processing took %sms." % ((time() - start_time) * 1000))
+
+    def process_columns(self):
+        for ix in self._get_numerics():
+            self.headers[ix].add_summary(self.column(ix))
+
+    def process_rows(self):
+        transforms = self._get_transforms()
+        if transforms:
+            for r in self.data:
+                for ix, t in transforms:
+                    r[ix] = t.format(str(r[ix]))
 
 
 class ColumnHeader:

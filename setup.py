@@ -2,7 +2,7 @@ import os
 import sys
 from pathlib import Path
 
-from setuptools import setup
+from setuptools import setup, find_packages
 try:
     from sphinx.setup_command import BuildDoc
 except ImportError:
@@ -57,7 +57,7 @@ setup(
       "Documentation": "https://django-sql-explorer.readthedocs.io/en/latest/",
       "Issues": "https://github.com/explorerhq/sql-explorer/issues"
     },
-    packages=["explorer"],
+    packages=find_packages(),
     long_description=long_description,
     long_description_content_type="text/x-rst",
     classifiers=[
